@@ -11,8 +11,6 @@ interface PetFormProps {
   form: PetFormState;
   photoUrl?: string;
   photoChange: PetPhotoChange;
-  isLoadingPhoto?: boolean;
-  photoError?: string;
   onPhotoChange: (change: PetPhotoChange) => void;
   formError: string;
   fieldErrors: FormErrors;
@@ -28,8 +26,6 @@ export function PetForm({
   form,
   photoUrl,
   photoChange,
-  isLoadingPhoto = false,
-  photoError = '',
   onPhotoChange,
   formError,
   fieldErrors,
@@ -54,8 +50,6 @@ export function PetForm({
         <PetPhotoField
           petName={form.name}
           currentUrl={photoUrl}
-          isLoading={isLoadingPhoto}
-          loadError={photoError}
           change={photoChange}
           onChange={onPhotoChange}
           disabled={isSaving}

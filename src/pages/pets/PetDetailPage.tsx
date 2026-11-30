@@ -46,7 +46,6 @@ function PetDetail({ id, backTo }: { id: string; backTo: PetListPath }) {
   const [pet, setPet] = useState<(Pet & { clientName: string }) | null>(null);
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(true);
-  const [imageUrl, setImageUrl] = useState<string | null>(null);
   const [imageError, setImageError] = useState(false);
   const [isImageLoading, setIsImageLoading] = useState(true);
   const [showSuspendDialog, setShowSuspendDialog] = useState(false);
@@ -59,9 +58,7 @@ function PetDetail({ id, backTo }: { id: string; backTo: PetListPath }) {
       .then((response) => {
         if (active) {
           setPet({ ...toPet(response), clientName: response.clientName });
-          setImageUrl(response.imageUrl ?? null);
           setIsImageLoading(Boolean(response.imageUrl));
-          setImageError(false);
         }
       })
       .catch((error) => {
@@ -113,10 +110,10 @@ function PetDetail({ id, backTo }: { id: string; backTo: PetListPath }) {
               <CardContent className="grid items-start gap-5 sm:grid-cols-[12rem_minmax(0,1fr)] sm:gap-6">
                 <div className="mx-auto w-full max-w-40 sm:max-w-none">
                   <Avatar className="aspect-square h-auto w-full overflow-hidden rounded-xl bg-muted after:rounded-xl">
-                    {imageUrl && (
+                    {pet.imageUrl && (
                       <AvatarImage
                         className="rounded-none object-contain"
-                        src={imageUrl}
+                        src={pet.imageUrl}
                         alt={`Foto de ${pet.name}`}
                         onLoadingStatusChange={(status) => {
                           if (status === 'loading') return;

@@ -37,11 +37,10 @@ export function PetEditPage() {
   const [formError, setFormError] = useState('');
   const [loadedId, setLoadedId] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
-  const [photo, setPhoto] = useState<{ petId: string; url?: string; error?: string } | null>(null);
+  const [photoUrl, setPhotoUrl] = useState<string>();
   const [photoChange, setPhotoChange] = useState<PetPhotoChange>(null);
   const [savedForm, setSavedForm] = useState<PetFormState | null>(null);
   const isLoading = loadedId !== id;
-  const currentPhoto = photo?.petId === id ? photo : null;
 
   useEffect(() => {
     let active = true;
@@ -63,7 +62,7 @@ export function PetEditPage() {
           clientId: String(pet.clientId),
         });
         setFormError('');
-        setPhoto({ petId: id, url: pet.imageUrl ?? undefined });
+        setPhotoUrl(pet.imageUrl ?? undefined);
       })
       .catch((error) => {
         if (!active) return;
@@ -76,6 +75,7 @@ export function PetEditPage() {
           birthDate: '',
           clientId: '',
         });
+        setPhotoUrl(undefined);
         setFormError(message);
         toast.error(message);
       })
@@ -150,10 +150,8 @@ export function PetEditPage() {
   return (
     <ScreenShell title="Editar mascota" backTo={returnTo}>
       <PetForm
-        photoUrl={currentPhoto?.url}
+        photoUrl={photoUrl}
         photoChange={photoChange}
-        isLoadingPhoto={currentPhoto === null}
-        photoError={currentPhoto?.error}
         onPhotoChange={setPhotoChange}
         form={form}
         formError={formError}

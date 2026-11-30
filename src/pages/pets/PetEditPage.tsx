@@ -4,8 +4,7 @@ import { toast } from 'react-toastify';
 import { ScreenShell } from '../../components/layout/ScreenShell';
 import { PetForm } from '../../components/pets/PetForm';
 import type { PetPhotoChange } from '../../components/pets/PetPhotoField';
-import { ApiError } from '../../services/apiClient';
-import { handleDeletePetImage, handleGetByIdPet, handleGetPetImageUrl, handleUpdatePet, handleUpdatePetImage } from '../../services/pets/petService';
+import { handleDeletePetImage, handleGetByIdPet, handleUpdatePet, handleUpdatePetImage } from '../../services/pets/petService';
 import type { PetFormState } from '../../components/pets/petTypes';
 import { validatePetForm } from '../../components/pets/petValidation';
 import type { FormErrors } from '../../components/pets/petValidation';
@@ -38,11 +37,10 @@ export function PetEditPage() {
   const [formError, setFormError] = useState('');
   const [loadedId, setLoadedId] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
-  const [photo, setPhoto] = useState<{ petId: string; url?: string; error?: string } | null>(null);
+  const [photoUrl, setPhotoUrl] = useState<string>();
   const [photoChange, setPhotoChange] = useState<PetPhotoChange>(null);
   const [savedForm, setSavedForm] = useState<PetFormState | null>(null);
   const isLoading = loadedId !== id;
-  const currentPhoto = photo?.petId === id ? photo : null;
 
   useEffect(() => {
     let active = true;
@@ -64,6 +62,7 @@ export function PetEditPage() {
           clientId: String(pet.clientId),
         });
         setFormError('');
+        setPhotoUrl(pet.imageUrl ?? undefined);
       })
       .catch((error) => {
         if (!active) return;
@@ -76,6 +75,7 @@ export function PetEditPage() {
           birthDate: '',
           clientId: '',
         });
+        setPhotoUrl(undefined);
         setFormError(message);
         toast.error(message);
       })
@@ -92,26 +92,6 @@ export function PetEditPage() {
       active = false;
     };
   }, [id, navigate]);
-
-  useEffect(() => {
-    if (loadedId !== id) return;
-
-    const controller = new AbortController();
-    const { signal } = controller;
-
-    handleGetPetImageUrl(id, signal)
-      .then((url) => {
-        if (!signal.aborted) setPhoto({ petId: id, url });
-      })
-      .catch((error) => {
-        if (signal.aborted) return;
-
-        const message = error instanceof ApiError && error.status === 404 ? '' : 'No se pudo mostrar la foto.';
-        setPhoto({ petId: id, error: message });
-      });
-
-    return () => controller.abort();
-  }, [id, loadedId]);
 
   const handleChange = (field: keyof PetFormState, value: string) => {
     setForm((current) => ({ ...current, [field]: value }));
@@ -170,10 +150,8 @@ export function PetEditPage() {
   return (
     <ScreenShell title="Editar mascota" backTo={returnTo}>
       <PetForm
-        photoUrl={currentPhoto?.url}
+        photoUrl={photoUrl}
         photoChange={photoChange}
-        isLoadingPhoto={currentPhoto === null}
-        photoError={currentPhoto?.error}
         onPhotoChange={setPhotoChange}
         form={form}
         formError={formError}

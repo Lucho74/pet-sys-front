@@ -11,6 +11,7 @@ export interface IPetResponse {
     clientId: number;
     clientName: string;
     isSuspended: boolean;
+    imageUrl: string | null;
 }
 
 export interface IPetDetailResponse extends IPetResponse {

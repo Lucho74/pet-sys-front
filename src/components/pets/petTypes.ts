@@ -9,6 +9,7 @@ export interface Pet {
   clientId: number;
   owner: string;
   isSuspended: boolean;
+  imageUrl: string | null;
 }
 
 export interface PetFormState {
@@ -28,4 +29,5 @@ export const toPet = (pet: IPetResponse): Pet => ({
   clientId: pet.clientId,
   owner: pet.clientName?.trim() || 'Sin dueño',
   isSuspended: pet.isSuspended,
+  imageUrl: pet.imageUrl ?? null,
 });

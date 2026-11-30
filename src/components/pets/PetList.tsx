@@ -4,7 +4,7 @@ import { initials } from '../../utils/initials';
 import { formatDate } from '../../utils/datetime';
 import { ListState } from '../common/ListState';
 import { activeFirst } from '../common/listStyles';
-import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 
@@ -37,6 +37,9 @@ export function PetList({
                     <Card className="transition-shadow hover:shadow-md">
                       <CardHeader className="flex items-center gap-3">
                         <Avatar size="lg">
+                          {pet.imageUrl && (
+                            <AvatarImage src={pet.imageUrl} alt={`Foto de ${pet.name}`} />
+                          )}
                           <AvatarFallback className={pet.isSuspended ? '' : 'bg-primary text-primary-foreground'}>
                             {initials(pet.name)}
                           </AvatarFallback>

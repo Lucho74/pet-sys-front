@@ -10,14 +10,12 @@ export type PetPhotoChange = { kind: 'replace'; file: File; previewUrl: string }
 interface PetPhotoFieldProps {
   petName: string;
   currentUrl?: string;
-  isLoading: boolean;
-  loadError: string;
   change: PetPhotoChange;
   onChange: (change: PetPhotoChange) => void;
   disabled: boolean;
 }
 
-export function PetPhotoField({ petName, currentUrl, isLoading, loadError, change, onChange, disabled }: PetPhotoFieldProps) {
+export function PetPhotoField({ petName, currentUrl, change, onChange, disabled }: PetPhotoFieldProps) {
   const input = useRef<HTMLInputElement>(null);
   const [fileError, setFileError] = useState('');
   const [failedImageUrl, setFailedImageUrl] = useState('');
@@ -26,7 +24,7 @@ export function PetPhotoField({ petName, currentUrl, isLoading, loadError, chang
   const availableImageUrl = previewUrl ?? currentUrl;
   const imageUrl = change?.kind === 'remove' ? undefined : availableImageUrl;
   const imageError = imageUrl && failedImageUrl === imageUrl ? 'No se pudo mostrar la foto.' : '';
-  const showSpinner = (!change && isLoading) || Boolean(imageUrl && !imageError && loadedImageUrl !== imageUrl);
+  const showSpinner = Boolean(imageUrl && !imageError && loadedImageUrl !== imageUrl);
 
   useEffect(() => {
     if (previewUrl) return () => URL.revokeObjectURL(previewUrl);
@@ -99,10 +97,7 @@ export function PetPhotoField({ petName, currentUrl, isLoading, loadError, chang
         </div>
         {change?.kind === 'replace' && <p role="status" className="wrap-anywhere text-sm">Pendiente de guardar: {change.file.name}</p>}
         {change?.kind === 'remove' && <p role="status" className="text-sm">La foto se quitará al guardar.</p>}
-        {!change && isLoading && <p role="status" className="text-sm text-muted-foreground">Cargando foto...</p>}
-        {(imageError || (!change && loadError)) && (
-          <p role="status" className="text-sm text-muted-foreground">{imageError || loadError}</p>
-        )}
+        {imageError && <p role="status" className="text-sm text-muted-foreground">{imageError}</p>}
         {fileError && <p role="alert" className="text-sm text-destructive">{fileError}</p>}
       </div>
     </section>

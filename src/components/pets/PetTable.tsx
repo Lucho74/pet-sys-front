@@ -15,7 +15,7 @@ import {
   TABLE_ROW_CLASSES,
 } from '../common/listStyles';
 import { initials } from '../../utils/initials';
-import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -76,6 +76,9 @@ export function PetTable({ query, onQueryChange, onSuspend, onReactivate, pagina
       return (
         <div className="flex items-center gap-3">
           <Avatar>
+            {pet.imageUrl && (
+              <AvatarImage src={pet.imageUrl} alt={`Foto de ${pet.name}`} />
+            )}
             <AvatarFallback className={pet.isSuspended ? '' : 'bg-primary text-primary-foreground'}>{initials(pet.name)}</AvatarFallback>
           </Avatar>
           <span className="min-w-0 font-semibold">{pet.name}</span>

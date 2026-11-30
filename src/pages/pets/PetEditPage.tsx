@@ -4,8 +4,7 @@ import { toast } from 'react-toastify';
 import { ScreenShell } from '../../components/layout/ScreenShell';
 import { PetForm } from '../../components/pets/PetForm';
 import type { PetPhotoChange } from '../../components/pets/PetPhotoField';
-import { ApiError } from '../../services/apiClient';
-import { handleDeletePetImage, handleGetByIdPet, handleGetPetImageUrl, handleUpdatePet, handleUpdatePetImage } from '../../services/pets/petService';
+import { handleDeletePetImage, handleGetByIdPet, handleUpdatePet, handleUpdatePetImage } from '../../services/pets/petService';
 import type { PetFormState } from '../../components/pets/petTypes';
 import { validatePetForm } from '../../components/pets/petValidation';
 import type { FormErrors } from '../../components/pets/petValidation';
@@ -64,6 +63,7 @@ export function PetEditPage() {
           clientId: String(pet.clientId),
         });
         setFormError('');
+        setPhoto({ petId: id, url: pet.imageUrl ?? undefined });
       })
       .catch((error) => {
         if (!active) return;
@@ -92,26 +92,6 @@ export function PetEditPage() {
       active = false;
     };
   }, [id, navigate]);
-
-  useEffect(() => {
-    if (loadedId !== id) return;
-
-    const controller = new AbortController();
-    const { signal } = controller;
-
-    handleGetPetImageUrl(id, signal)
-      .then((url) => {
-        if (!signal.aborted) setPhoto({ petId: id, url });
-      })
-      .catch((error) => {
-        if (signal.aborted) return;
-
-        const message = error instanceof ApiError && error.status === 404 ? '' : 'No se pudo mostrar la foto.';
-        setPhoto({ petId: id, error: message });
-      });
-
-    return () => controller.abort();
-  }, [id, loadedId]);
 
   const handleChange = (field: keyof PetFormState, value: string) => {
     setForm((current) => ({ ...current, [field]: value }));

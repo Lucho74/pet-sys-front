@@ -34,12 +34,6 @@ export const handleReactivatePet = async (id: number): Promise<void> => {
     await apiFetch(`/Pet/${id}/reactivate`, { method: 'POST' });
 };
 
-export const handleGetPetImageUrl = async (id: string, signal?: AbortSignal): Promise<string> => {
-    const response = await apiFetch(`/Pet/${id}/image`, { signal });
-    const { url }: { url: string } = await response.json();
-    return url;
-};
-
 export const handleUpdatePetImage = async (id: string, file: File): Promise<void> => {
     const body = new FormData();
     body.append('file', file);

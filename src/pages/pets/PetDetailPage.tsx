@@ -15,8 +15,7 @@ import { ScreenShell } from '../../components/layout/ScreenShell';
 import { ConsultationHistoryCard } from '../../components/consultations/ConsultationHistoryCard';
 import { PetOwnerCard } from '../../components/pets/PetOwnerCard';
 import { toPet, type Pet } from '../../components/pets/petTypes';
-import { ApiError } from '../../services/apiClient';
-import { handleGetByIdPet, handleGetPetImageUrl, handleReactivatePet, handleSuspendPet } from '../../services/pets/petService';
+import { handleGetByIdPet, handleReactivatePet, handleSuspendPet } from '../../services/pets/petService';
 import { formatDate, hasDateTime, todayDate } from '../../utils/datetime';
 import { errorMessage } from '../../utils/errors';
 import { initials } from '../../utils/initials';
@@ -52,14 +51,18 @@ function PetDetail({ id, backTo }: { id: string; backTo: PetListPath }) {
   const [isImageLoading, setIsImageLoading] = useState(true);
   const [showSuspendDialog, setShowSuspendDialog] = useState(false);
   const [isUpdating, setIsUpdating] = useState(false);
-  const petId = pet?.id;
 
   useEffect(() => {
     let active = true;
 
     handleGetByIdPet(id)
       .then((response) => {
-        if (active) setPet({ ...toPet(response), clientName: response.clientName });
+        if (active) {
+          setPet({ ...toPet(response), clientName: response.clientName });
+          setImageUrl(response.imageUrl ?? null);
+          setIsImageLoading(Boolean(response.imageUrl));
+          setImageError(false);
+        }
       })
       .catch((error) => {
         if (!active) return;
@@ -76,27 +79,6 @@ function PetDetail({ id, backTo }: { id: string; backTo: PetListPath }) {
       active = false;
     };
   }, [id]);
-
-  useEffect(() => {
-    if (petId === undefined) return;
-
-    const controller = new AbortController();
-    const { signal } = controller;
-
-    handleGetPetImageUrl(String(petId), signal)
-      .then((url) => {
-        if (!signal.aborted) setImageUrl(url);
-      })
-      .catch((error: unknown) => {
-        if (signal.aborted) return;
-        setIsImageLoading(false);
-        if (error instanceof ApiError && error.status === 404) return;
-
-        setImageError(true);
-      });
-
-    return () => controller.abort();
-  }, [petId]);
 
   const changeSuspension = async (id: number, isSuspended: boolean) => {
     if (isUpdating) return;

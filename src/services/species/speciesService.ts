@@ -1,11 +1,8 @@
-import type { BreedQuery, IBreed, ISpecies } from "./ISpecies";
+import type { IBreed, ISpecies } from "./ISpecies";
 import { apiFetch } from "../apiClient";
 import { DEFAULT_QUERY, toQueryString, type IPaginatedResponse, type PageQuery } from "../IPaginated";
 
 const SPECIES_PAGE_SIZE = 50;
-
-let speciesCache: Promise<ISpecies[]> | undefined;
-const breedsCache = new Map<number, Promise<IBreed[]>>();
 
 export const handleGetSpeciesPage = async (query: PageQuery): Promise<IPaginatedResponse<ISpecies>> => {
     const response = await apiFetch(`/Species?${toQueryString(query)}`);
@@ -13,24 +10,14 @@ export const handleGetSpeciesPage = async (query: PageQuery): Promise<IPaginated
     return response.json();
 };
 
-export const handleGetAllSpecies = (): Promise<ISpecies[]> => {
-    if (speciesCache) return speciesCache;
+export const handleGetAllSpecies = async (): Promise<ISpecies[]> => {
+    const species: ISpecies[] = [];
 
-    const request = (async () => {
-        const species: ISpecies[] = [];
-
-        for (let pageIndex = 1; ; pageIndex++) {
-            const page = await handleGetSpeciesPage({ ...DEFAULT_QUERY, pageIndex, pageSize: SPECIES_PAGE_SIZE });
-            species.push(...page.items);
-            if (!page.hasNextPage) return species;
-        }
-    })().catch((error) => {
-        if (speciesCache === request) speciesCache = undefined;
-        throw error;
-    });
-
-    speciesCache = request;
-    return request;
+    for (let pageIndex = 1; ; pageIndex++) {
+        const page = await handleGetSpeciesPage({ ...DEFAULT_QUERY, pageIndex, pageSize: SPECIES_PAGE_SIZE });
+        species.push(...page.items);
+        if (!page.hasNextPage) return species;
+    }
 };
 
 export const handleAddSpecies = async (name: string): Promise<ISpecies> => {
@@ -39,7 +26,6 @@ export const handleAddSpecies = async (name: string): Promise<ISpecies> => {
         body: JSON.stringify({ name })
     });
 
-    speciesCache = undefined;
     return response.json();
 };
 
@@ -49,35 +35,17 @@ export const handleUpdateSpecies = async (id: number, name: string): Promise<ISp
         body: JSON.stringify({ name })
     });
 
-    speciesCache = undefined;
     return response.json();
 };
 
 export const handleDeleteSpecies = async (id: number): Promise<void> => {
     await apiFetch(`/Species/${id}`, { method: 'DELETE' });
-    speciesCache = undefined;
-    breedsCache.delete(id);
 };
 
-export const handleGetBreedsPage = async (query: BreedQuery): Promise<IPaginatedResponse<IBreed>> => {
-    const response = await apiFetch(`/Breed?${toQueryString(query)}`);
+export const handleGetBreedsBySpecies = async (speciesId: number): Promise<IBreed[]> => {
+    const response = await apiFetch(`/Breed/species/${speciesId}`);
 
     return response.json();
-};
-
-export const handleGetBreedsBySpecies = (speciesId: number): Promise<IBreed[]> => {
-    const cached = breedsCache.get(speciesId);
-    if (cached) return cached;
-
-    const request: Promise<IBreed[]> = apiFetch(`/Breed/species/${speciesId}`)
-        .then((response) => response.json())
-        .catch((error) => {
-            if (breedsCache.get(speciesId) === request) breedsCache.delete(speciesId);
-            throw error;
-        });
-
-    breedsCache.set(speciesId, request);
-    return request;
 };
 
 export const handleAddBreed = async (name: string, speciesId: number): Promise<IBreed> => {
@@ -86,7 +54,6 @@ export const handleAddBreed = async (name: string, speciesId: number): Promise<I
         body: JSON.stringify({ name, speciesId })
     });
 
-    breedsCache.delete(speciesId);
     return response.json();
 };
 
@@ -96,12 +63,9 @@ export const handleUpdateBreed = async (id: number, name: string): Promise<IBree
         body: JSON.stringify({ name })
     });
 
-    const updated: IBreed = await response.json();
-    breedsCache.delete(updated.speciesId);
-    return updated;
+    return response.json();
 };
 
-export const handleDeleteBreed = async (id: number, speciesId: number): Promise<void> => {
+export const handleDeleteBreed = async (id: number): Promise<void> => {
     await apiFetch(`/Breed/${id}`, { method: 'DELETE' });
-    breedsCache.delete(speciesId);
 };

@@ -24,20 +24,38 @@ export function PetsListPage() {
   const [error, setError] = useState('');
   const [query, setQuery] = useState<PetQuery>(DEFAULT_QUERY);
   const [pagination, setPagination] = useState<Pagination>(EMPTY_PAGINATION);
-  const [species, setSpecies] = useState<ISpecies[]>([]);
-  const [breeds, setBreeds] = useState<IBreed[]>([]);
+  const [species, setSpecies] = useState<ISpecies[] | null>(null);
+  const [loaded, setLoaded] = useState<{ speciesId: number; breeds: IBreed[] } | null>(null);
+  const breeds = loaded && loaded.speciesId === query.speciesId ? loaded.breeds : null;
 
   useEffect(() => {
+    let active = true;
     handleGetAllSpecies()
-      .then((response) => setSpecies(response.toSorted((a, b) => a.name.localeCompare(b.name))))
-      .catch(() => {});
+      .then((response) => active && setSpecies(response.toSorted((a, b) => a.name.localeCompare(b.name))))
+      .catch(() => {
+        if (!active) return;
+        setSpecies([]);
+        toast.error('No se pudieron cargar las especies.');
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
   useEffect(() => {
-    if (!query.speciesId) return;
-    handleGetBreedsBySpecies(query.speciesId)
-      .then((response) => setBreeds(response.toSorted((a, b) => a.name.localeCompare(b.name))))
-      .catch(() => {});
+    const speciesId = query.speciesId;
+    if (!speciesId) return;
+    let active = true;
+    handleGetBreedsBySpecies(speciesId)
+      .then((response) => active && setLoaded({ speciesId, breeds: response.toSorted((a, b) => a.name.localeCompare(b.name)) }))
+      .catch(() => {
+        if (!active) return;
+        setLoaded({ speciesId, breeds: [] });
+        toast.error('No se pudieron cargar las razas.');
+      });
+    return () => {
+      active = false;
+    };
   }, [query.speciesId]);
 
   useEffect(() => {

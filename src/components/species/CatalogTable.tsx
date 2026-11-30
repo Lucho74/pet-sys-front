@@ -1,20 +1,11 @@
 import { useState } from 'react';
 import { MoreHorizontal, Plus } from 'lucide-react';
 import { toast } from 'react-toastify';
-import type { IPaginatedResponse, PageQuery } from '../../services/IPaginated';
 import { errorMessage } from '../../utils/errors';
+import { matchesSearch } from '../../utils/search';
+import { ConfirmDialog } from '../common/ConfirmDialog';
 import { FormField } from '../common/FormField';
 import { TABLE_ACTION_WIDTH, TABLE_CARD_CLASSES, TABLE_CELL_CLASSES, TABLE_HEAD_CLASSES, TABLE_HEADER_ROW_CLASSES, TABLE_ROW_CLASSES } from '../common/listStyles';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import {
@@ -36,34 +27,39 @@ interface CatalogTableProps<T extends CatalogItem> {
   title: string;
   itemLabel: string;
   deleteWarning: string;
-  page: IPaginatedResponse<T>;
-  isLoading: boolean;
-  query: PageQuery;
-  onQueryChange: (query: PageQuery) => void;
-  selectedId?: number;
-  onSelect?: (item: T) => void;
-  onSave: (id: number | null, name: string) => Promise<void>;
-  onDelete: (item: T) => Promise<void>;
+  items: T[] | null;
+  error: string;
+  selectedId?: number | null;
+  onSelect?: (id: number) => void;
+  onCreate: (name: string) => Promise<void>;
+  onRename: (id: number, name: string) => Promise<void>;
+  onDelete: (id: number) => Promise<void>;
 }
 
 export function CatalogTable<T extends CatalogItem>({
   title,
   itemLabel,
   deleteWarning,
-  page,
-  isLoading,
-  query,
-  onQueryChange,
+  items,
+  error,
   selectedId,
   onSelect,
-  onSave,
+  onCreate,
+  onRename,
   onDelete,
 }: CatalogTableProps<T>) {
+  const [search, setSearch] = useState('');
+  const [sortDesc, setSortDesc] = useState(false);
   const [editing, setEditing] = useState<{ id: number | null; name: string } | null>(null);
   const [nameError, setNameError] = useState('');
   const [toDelete, setToDelete] = useState<T | null>(null);
+  const [deletingId, setDeletingId] = useState<number | null>(null);
   const [isSaving, setIsSaving] = useState(false);
-  const sortDirection = query.sortDesc ? '↓' : '↑';
+
+  const visibleItems = (items ?? [])
+    .filter((item) => matchesSearch(item.name, search.trim()))
+    .toSorted((a, b) => (sortDesc ? b.name.localeCompare(a.name) : a.name.localeCompare(b.name)));
+  const emptyMessage = error || (items ? 'No hay resultados.' : '');
 
   const openEditor = (id: number | null, name: string) => {
     setEditing({ id, name });
@@ -78,7 +74,12 @@ export function CatalogTable<T extends CatalogItem>({
 
     setIsSaving(true);
     try {
-      await onSave(editing.id, name);
+      if (editing.id === null) {
+        await onCreate(name);
+        setSearch('');
+      } else {
+        await onRename(editing.id, name);
+      }
       setEditing(null);
     } catch (error) {
       setNameError(errorMessage(error, `No se pudo guardar la ${itemLabel}.`));
@@ -89,19 +90,22 @@ export function CatalogTable<T extends CatalogItem>({
 
   const handleDelete = async () => {
     if (!toDelete) return;
+    setToDelete(null);
+    setDeletingId(toDelete.id);
     try {
-      await onDelete(toDelete);
+      await onDelete(toDelete.id);
     } catch (error) {
       toast.error(errorMessage(error, `No se pudo borrar la ${itemLabel}.`));
+    } finally {
+      setDeletingId(null);
     }
-    setToDelete(null);
   };
 
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-3">
         <h2 className="text-[18px] font-semibold text-[#27374D]">{title}</h2>
-        <Button size="sm" className="ml-auto" onClick={() => openEditor(null, '')}>
+        <Button size="sm" className="ml-auto" disabled={!items || deletingId !== null} onClick={() => openEditor(null, '')}>
           <Plus /> Nueva {itemLabel}
         </Button>
       </div>
@@ -109,8 +113,8 @@ export function CatalogTable<T extends CatalogItem>({
       <SearchInput
         aria-label={`Buscar en ${title}`}
         placeholder="Buscar por nombre..."
-        value={query.search}
-        onChange={(event) => onQueryChange({ ...query, search: event.target.value, pageIndex: 1 })}
+        value={search}
+        onChange={(event) => setSearch(event.target.value)}
       />
 
       <div className={TABLE_CARD_CLASSES}>
@@ -120,10 +124,10 @@ export function CatalogTable<T extends CatalogItem>({
               <TableHead className={TABLE_HEAD_CLASSES}>
                 <button
                   type="button"
-                  onClick={() => onQueryChange({ ...query, sortBy: 'name', sortDesc: query.sortBy === 'name' && !query.sortDesc, pageIndex: 1 })}
+                  onClick={() => setSortDesc(!sortDesc)}
                   className="cursor-pointer uppercase hover:text-white"
                 >
-                  Nombre {query.sortBy === 'name' && sortDirection}
+                  Nombre {sortDesc ? '↓' : '↑'}
                 </button>
               </TableHead>
               <TableHead style={{ width: TABLE_ACTION_WIDTH }} />
@@ -131,7 +135,7 @@ export function CatalogTable<T extends CatalogItem>({
           </TableHeader>
 
           <TableBody>
-            {isLoading && (
+            {!items && !error && (
               <TableRow>
                 <TableCell colSpan={2} className="h-24 text-[#526D82]">
                   <div className="flex items-center justify-center gap-2">
@@ -140,18 +144,26 @@ export function CatalogTable<T extends CatalogItem>({
                 </TableCell>
               </TableRow>
             )}
-            {!isLoading && page.items.map((item) => (
+            {visibleItems.map((item) => (
               <TableRow
                 key={item.id}
-                onClick={() => onSelect?.(item)}
-                className={`${TABLE_ROW_CLASSES} text-[#27374D] ${onSelect ? 'cursor-pointer' : ''} ${item.id === selectedId ? 'bg-[#DDE6ED] font-semibold' : ''}`}
+                onClick={() => item.id !== deletingId && onSelect?.(item.id)}
+                className={`${TABLE_ROW_CLASSES} text-[#27374D] ${onSelect ? 'cursor-pointer' : ''} ${item.id === selectedId ? 'bg-[#DDE6ED] font-semibold' : ''} ${item.id === deletingId ? 'opacity-50' : ''}`}
               >
-                <TableCell className={TABLE_CELL_CLASSES}>{item.name}</TableCell>
+                <TableCell className={TABLE_CELL_CLASSES}>
+                  {onSelect ? (
+                    <button type="button" className="cursor-pointer text-left">
+                      {item.name}
+                    </button>
+                  ) : (
+                    item.name
+                  )}
+                </TableCell>
                 <TableCell className="px-5 text-right" onClick={(event) => event.stopPropagation()}>
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                      <Button variant="ghost" size="icon-sm" aria-label="Acciones">
-                        <MoreHorizontal />
+                      <Button variant="ghost" size="icon-sm" aria-label="Acciones" disabled={deletingId !== null}>
+                        {item.id === deletingId ? <Spinner /> : <MoreHorizontal />}
                       </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
@@ -164,29 +176,15 @@ export function CatalogTable<T extends CatalogItem>({
                 </TableCell>
               </TableRow>
             ))}
-            {!isLoading && page.items.length === 0 && (
+            {visibleItems.length === 0 && emptyMessage && (
               <TableRow>
                 <TableCell colSpan={2} className="h-24 text-center text-[#526D82]">
-                  No hay resultados.
+                  {emptyMessage}
                 </TableCell>
               </TableRow>
             )}
           </TableBody>
         </Table>
-      </div>
-
-      <div className="flex items-center justify-between gap-3 text-[13px] text-[#526D82]">
-        <span>
-          Página {page.pageIndex} de {page.totalPages}
-        </span>
-        <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={() => onQueryChange({ ...query, pageIndex: page.pageIndex - 1 })} disabled={!page.hasPreviousPage}>
-            Anterior
-          </Button>
-          <Button variant="outline" size="sm" onClick={() => onQueryChange({ ...query, pageIndex: page.pageIndex + 1 })} disabled={!page.hasNextPage}>
-            Siguiente
-          </Button>
-        </div>
       </div>
 
       <Dialog open={editing !== null} onOpenChange={(open) => !open && !isSaving && setEditing(null)}>
@@ -217,27 +215,29 @@ export function CatalogTable<T extends CatalogItem>({
                 Cancelar
               </Button>
               <Button type="submit" disabled={isSaving}>
-                Guardar
+                {isSaving ? (
+                  <>
+                    <Spinner /> Guardando...
+                  </>
+                ) : (
+                  'Guardar'
+                )}
               </Button>
             </DialogFooter>
           </form>
         </DialogContent>
       </Dialog>
 
-      <AlertDialog open={toDelete !== null} onOpenChange={(open) => !open && setToDelete(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Borrar {itemLabel}</AlertDialogTitle>
-            <AlertDialogDescription>
-              ¿Confirmás que querés borrar "{toDelete?.name}"? {deleteWarning}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancelar</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDelete}>Borrar</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      {toDelete && (
+        <ConfirmDialog
+          title={`Borrar ${itemLabel}`}
+          description={`¿Confirmás que querés borrar "${toDelete.name}"? ${deleteWarning}`}
+          confirmLabel="Borrar"
+          confirmVariant="destructive"
+          onClose={() => setToDelete(null)}
+          onConfirm={handleDelete}
+        />
+      )}
     </div>
   );
 }

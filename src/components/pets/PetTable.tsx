@@ -27,6 +27,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { SearchInput } from '@/components/common/SearchInput';
+import { Spinner } from '@/components/ui/spinner';
 import { Switch } from '@/components/ui/switch';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { PAGE_SIZE_OPTIONS, type Pagination } from '../../services/IPaginated';
@@ -39,8 +40,8 @@ interface PetTableProps {
   onReactivate: (id: number) => Promise<void>;
   pagination: Pagination;
   pets: Pet[];
-  species: ISpecies[];
-  breeds: IBreed[];
+  species: ISpecies[] | null;
+  breeds: IBreed[] | null;
 }
 
 type ColumnKey = 'name' | 'species' | 'breed' | 'owner' | 'birthDate';
@@ -101,17 +102,24 @@ export function PetTable({ query, onQueryChange, onSuspend, onReactivate, pagina
         />
 
         <Select
+          disabled={!species}
           value={query.speciesId ? String(query.speciesId) : 'all'}
           onValueChange={(value) =>
             onQueryChange({ ...query, speciesId: value === 'all' ? undefined : Number(value), breedId: undefined, pageIndex: 1 })
           }
         >
           <SelectTrigger className="h-9 bg-white">
-            <SelectValue />
+            {species ? (
+              <SelectValue />
+            ) : (
+              <span className="flex items-center gap-2">
+                <Spinner /> Cargando especies...
+              </span>
+            )}
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">Todas las especies</SelectItem>
-            {species.map((item) => (
+            {species?.map((item) => (
               <SelectItem key={item.id} value={String(item.id)}>
                 {item.name}
               </SelectItem>
@@ -120,16 +128,22 @@ export function PetTable({ query, onQueryChange, onSuspend, onReactivate, pagina
         </Select>
 
         <Select
-          disabled={!query.speciesId}
+          disabled={!query.speciesId || !breeds}
           value={query.breedId ? String(query.breedId) : 'all'}
           onValueChange={(value) => onQueryChange({ ...query, breedId: value === 'all' ? undefined : Number(value), pageIndex: 1 })}
         >
           <SelectTrigger className="h-9 bg-white">
-            <SelectValue />
+            {query.speciesId && !breeds ? (
+              <span className="flex items-center gap-2">
+                <Spinner /> Cargando razas...
+              </span>
+            ) : (
+              <SelectValue />
+            )}
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">Todas las razas</SelectItem>
-            {breeds.map((item) => (
+            {breeds?.map((item) => (
               <SelectItem key={item.id} value={String(item.id)}>
                 {item.name}
               </SelectItem>
